@@ -14,6 +14,8 @@ public sealed class ConsultasReadService : IConsultasReadService
 {
     private const string StatusRetirado = "RC";
     private const string StatusAnulado = "AC";
+    private const string TransferenciaRecibida = "T+";
+    private const string TransferenciaEnviada = "T-";
 
     /// <summary>
     /// Líneas del Control de Caja en el orden del VB6. Signo: -1 sale de caja, 1 entra, 0 no la mueve
@@ -31,6 +33,9 @@ public sealed class ConsultasReadService : IConsultasReadService
         ("Transacciones Varias", "CR", "Copias de recibo", 1),
         ("Transacciones Varias", "DD", "Depósito de dinero", 1),
         ("Transacciones Varias", "RD", "Retiro de dinero", -1),
+        // Solo con caja por usuario (TRANSFERENCIA_DINERO, tipo 1 recibe y tipo 2 entrega).
+        ("Transacciones Varias", TransferenciaRecibida, "Transferencias recibidas", 1),
+        ("Transacciones Varias", TransferenciaEnviada, "Transferencias enviadas", -1),
         // Filas que el VB6 muestra; el sistema nuevo aún no registra estas anulaciones (quedan vacías).
         ("Pagos Anulados", "PAI", "Interés Anulado", 0),
         ("Pagos Anulados", "PAP", "Capital Anulado", 0),
@@ -133,12 +138,23 @@ public sealed class ConsultasReadService : IConsultasReadService
                 x.HoraTransaccion,
                 x.UsuarioResponsable?.Trim(),
                 x.MotivoTransaccion?.Trim()))
-            .OrderBy(x => x.Hora)
-            .ThenBy(x => x.NumeroMovimiento)
             .ToList();
 
-        var lineas = CalcularLineas(movimientos);
-        var valorInicial = sesion?.ValorInicialCaja ?? 0m;
+        // Caja por usuario (VB6 "Movimiento de Caja por Usuarios"): si el usuario abrió su propia caja
+        // ese día, se usa su caja inicial y se suman sus transferencias. Si no, la de la empresa.
+        var cajaUsuario = filtroUsuario is null
+            ? null
+            : await CajaInicialUsuarioAsync(empresa, filtroUsuario, desde, hasta, cancellationToken);
+        if (cajaUsuario is not null)
+        {
+            movimientos.AddRange(await TransferenciasUsuarioAsync(empresa, filtroUsuario!, desde, cancellationToken));
+        }
+
+        movimientos = movimientos.OrderBy(x => x.Hora).ThenBy(x => x.NumeroMovimiento).ToList();
+
+        var conTransferencias = cajaUsuario is not null;
+        var lineas = CalcularLineas(movimientos, conTransferencias);
+        var valorInicial = cajaUsuario ?? sesion?.ValorInicialCaja ?? 0m;
         var valorFinal = valorInicial + lineas.Sum(l => l.Signo * l.Monto);
 
         // Arqueos del día: cada uno cierra un tramo; el último tramo llega hasta el fin del día.
@@ -158,7 +174,7 @@ public sealed class ConsultasReadService : IConsultasReadService
                         return hora >= inicio && (fin is null || hora <= fin.Value);
                     })
                     .ToList();
-                var lineasTramo = CalcularLineas(del);
+                var lineasTramo = CalcularLineas(del, conTransferencias);
                 var finalTramo = cajaTramo + lineasTramo.Sum(l => l.Signo * l.Monto);
                 tramos.Add(new ControlCajaTramoDto(inicio, fin, cajaTramo, finalTramo, lineasTramo));
                 cajaTramo = finalTramo;
@@ -171,13 +187,67 @@ public sealed class ConsultasReadService : IConsultasReadService
             valorInicial, valorFinal, lineas, movimientos, usuarios)
         {
             Tramos = tramos,
+            CajaInicialDelUsuario = cajaUsuario is not null,
         };
     }
 
+    /// <summary>Caja inicial del usuario en la fecha (SESIONES_USUARIOS); null si no abrió caja propia.</summary>
+    private async Task<decimal?> CajaInicialUsuarioAsync(
+        string empresa, string usuario, DateTime desde, DateTime hasta, CancellationToken cancellationToken)
+    {
+        var valores = await _db.Database.SqlQuery<decimal?>($"""
+            SELECT CAST(valor_inicial_caja AS decimal(18, 2)) AS Value
+            FROM SESIONES_USUARIOS
+            WHERE codigo_empresa = {empresa} AND RTRIM(nombre_usuario) = {usuario}
+              AND fecha_apertura >= {desde} AND fecha_apertura < {hasta}
+            """).ToListAsync(cancellationToken);
+        return valores.Count == 0 ? null : valores.Min() ?? 0m;
+    }
+
+    /// <summary>
+    /// Transferencias de dinero del usuario en la fecha, de la empresa y de las que cuadran caja con ella
+    /// (sp_Movimiento_de_Transferencias_Positivas/Negativas del VB6).
+    /// </summary>
+    private async Task<List<ControlCajaMovimientoDto>> TransferenciasUsuarioAsync(
+        string empresa, string usuario, DateTime fecha, CancellationToken cancellationToken)
+    {
+        var filas = await _db.Database.SqlQuery<TransferenciaFila>($"""
+            SELECT RTRIM(td.tipo_transaccion) AS Tipo, CAST(ISNULL(td.monto_transferido, 0) AS decimal(18, 2)) AS Monto,
+                   td.hora_transaccion AS Hora, RTRIM(td.descripcion) AS Descripcion
+            FROM TRANSFERENCIA_DINERO td
+            JOIN EMPRESA e ON e.codigo_empresa = td.codigo_empresa
+            WHERE CAST(e.cod_empresa_caja AS varchar(10)) = {empresa} AND td.fecha_apertura = {fecha.Date}
+              AND RTRIM(td.usuario_transferencia) = {usuario} AND td.tipo_transaccion IN ('1', '2')
+            """).ToListAsync(cancellationToken);
+
+        return filas
+            .Select(f => new ControlCajaMovimientoDto(
+                0,
+                f.Tipo == "1" ? TransferenciaRecibida : TransferenciaEnviada,
+                null,
+                null,
+                f.Monto,
+                f.Hora,
+                usuario,
+                f.Descripcion))
+            .ToList();
+    }
+
+    private sealed class TransferenciaFila
+    {
+        public string Tipo { get; set; } = string.Empty;
+        public decimal Monto { get; set; }
+        public DateTime? Hora { get; set; }
+        public string? Descripcion { get; set; }
+    }
+
     /// <summary>Totales por línea del resumen (orden y signo del VB6) sobre un conjunto de movimientos.</summary>
-    private static List<ControlCajaLineaDto> CalcularLineas(IReadOnlyCollection<ControlCajaMovimientoDto> movimientos)
+    /// <param name="conTransferencias">Las líneas de transferencias solo van con caja por usuario.</param>
+    private static List<ControlCajaLineaDto> CalcularLineas(
+        IReadOnlyCollection<ControlCajaMovimientoDto> movimientos, bool conTransferencias)
     {
         var lineas = LineasCaja
+            .Where(l => conTransferencias || (l.Codigo != TransferenciaRecibida && l.Codigo != TransferenciaEnviada))
             .Select(l =>
             {
                 var del = movimientos.Where(m => m.CodigoTransaccion == l.Codigo).ToList();

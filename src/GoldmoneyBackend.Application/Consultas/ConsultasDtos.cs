@@ -92,6 +92,12 @@ public sealed record ControlCajaDto(
     /// La caja inicial de cada tramo es la caja final del anterior, como en el VB6.
     /// </summary>
     public IReadOnlyList<ControlCajaTramoDto> Tramos { get; init; } = [];
+
+    /// <summary>
+    /// True si, filtrando por usuario, la caja inicial es la del usuario (SESIONES_USUARIOS, caja por
+    /// usuarios del VB6). False: se usa la caja inicial de la empresa, como hace el VB6 sin esa opción.
+    /// </summary>
+    public bool CajaInicialDelUsuario { get; init; }
 }
 
 /// <summary>Resumen de caja entre dos arqueos (HoraFin null = hasta el cierre del día).</summary>
