@@ -29,15 +29,19 @@ public sealed class HistorialReadService : IHistorialReadService
         var contrato = numeroContrato.Trim();
 
         var filas = await _db.Database.SqlQuery<PagoFila>($"""
-            SELECT numero_pagos AS NumeroPagos, fecha_pago AS FechaPago, cantidad_pagos AS CantidadPagos,
-                   pago_interes AS PagoInteres, pago_capital AS PagoCapital, saldo_capital AS SaldoCapital,
-                   ultima_fecha_pago AS UltimaFechaPago, secuencia_recibo AS SecuenciaRecibo,
+            SELECT CAST(numero_pagos AS int) AS NumeroPagos, fecha_pago AS FechaPago,
+                   CAST(cantidad_pagos AS int) AS CantidadPagos,
+                   CAST(pago_interes AS decimal(18, 2)) AS PagoInteres, CAST(pago_capital AS decimal(18, 2)) AS PagoCapital,
+                   CAST(saldo_capital AS decimal(18, 2)) AS SaldoCapital,
+                   ultima_fecha_pago AS UltimaFechaPago, CAST(secuencia_recibo AS int) AS SecuenciaRecibo,
                    usuario_responsable AS UsuarioResponsable
             FROM PAGOS
             WHERE RTRIM(codigo_empresa) = {empresa} AND codigo_grupo = {codigoGrupo} AND RTRIM(numero_contrato) = {contrato}
             UNION ALL
-            SELECT numero_pagos, fecha_pago, cantidad_pagos, pago_interes, pago_capital, saldo_capital,
-                   ultima_fecha_pago, secuencia_recibo, usuario_responsable
+            SELECT CAST(numero_pagos AS int), fecha_pago, CAST(cantidad_pagos AS int),
+                   CAST(pago_interes AS decimal(18, 2)), CAST(pago_capital AS decimal(18, 2)),
+                   CAST(saldo_capital AS decimal(18, 2)),
+                   ultima_fecha_pago, CAST(secuencia_recibo AS int), usuario_responsable
             FROM HISTORIAL_PAGOS
             WHERE RTRIM(codigo_empresa) = {empresa} AND codigo_grupo = {codigoGrupo} AND RTRIM(numero_contrato) = {contrato}
             """).ToListAsync(cancellationToken);
@@ -46,7 +50,7 @@ public sealed class HistorialReadService : IHistorialReadService
             .OrderByDescending(x => x.FechaPago)
             .ThenByDescending(x => x.NumeroPagos)
             .Select(x => new PagoHistorialDto(
-                x.NumeroPagos, x.FechaPago, x.CantidadPagos ?? 0, x.PagoInteres ?? 0, x.PagoCapital ?? 0,
+                x.NumeroPagos ?? 0, x.FechaPago ?? DateTime.MinValue, x.CantidadPagos ?? 0, x.PagoInteres ?? 0, x.PagoCapital ?? 0,
                 x.SaldoCapital ?? 0, x.UltimaFechaPago, x.SecuenciaRecibo ?? 0, x.UsuarioResponsable?.Trim()))
             .ToList();
     }
@@ -123,6 +127,9 @@ public sealed class HistorialReadService : IHistorialReadService
             .CountAsync(x => x.FechaVencimiento != null && x.FechaVencimiento < fechaSesion, cancellationToken);
         var capital = await activos.SumAsync(x => x.SaldoCapital ?? 0, cancellationToken);
         var saldo = await activos.SumAsync(x => x.SaldoActual ?? 0, cancellationToken);
+        var vencidosQuery = activos.Where(x => x.FechaVencimiento != null && x.FechaVencimiento < fechaSesion);
+        var capitalVencido = await vencidosQuery.SumAsync(x => x.SaldoCapital ?? 0, cancellationToken);
+        var saldoVencido = await vencidosQuery.SumAsync(x => x.SaldoActual ?? 0, cancellationToken);
 
         var porStatus = await historial
             .GroupBy(x => x.StatusHistorial)
@@ -135,13 +142,14 @@ public sealed class HistorialReadService : IHistorialReadService
 
         return new MetricasCarteraDto(
             total, vencidos, capital, interes, capital + interes,
-            Contar(StatusRetirado), Contar(StatusRematado), Contar(StatusAnulado), fechaSesion);
+            Contar(StatusRetirado), Contar(StatusRematado), Contar(StatusAnulado), fechaSesion,
+            capitalVencido, Math.Max(0, saldoVencido - capitalVencido));
     }
 
     private sealed class PagoFila
     {
-        public int NumeroPagos { get; set; }
-        public DateTime FechaPago { get; set; }
+        public int? NumeroPagos { get; set; }
+        public DateTime? FechaPago { get; set; }
         public int? CantidadPagos { get; set; }
         public decimal? PagoInteres { get; set; }
         public decimal? PagoCapital { get; set; }

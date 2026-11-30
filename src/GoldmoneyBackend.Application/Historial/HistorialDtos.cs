@@ -49,4 +49,8 @@ public sealed record MetricasCarteraDto(
     int Retirados,
     int Rematados,
     int Anulados,
-    DateTime FechaSesion);
+    DateTime FechaSesion,
+    /// <summary>Saldo de capital de los contratos activos ya vencidos.</summary>
+    decimal CapitalVencido,
+    /// <summary>Interés pendiente de los contratos activos ya vencidos.</summary>
+    decimal InteresVencido);

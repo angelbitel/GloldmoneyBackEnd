@@ -39,4 +39,4 @@ services:
       - key: Jwt__Audience
         value: GoldmoneyBackendClients
       - key: Jwt__ExpiresMinutes
-        value: "60"
+        value: "480"

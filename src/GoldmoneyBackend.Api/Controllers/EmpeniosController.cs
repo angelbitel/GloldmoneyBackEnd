@@ -40,13 +40,21 @@ public sealed class EmpeniosController : ControllerBase
     [HttpGet("contratos/{id}/completo")]
     [Authorize(Policy = AuthorizationPolicies.ClientesRead)]
     [ProducesResponseType(typeof(ContratoCompletoDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetContratoCompleto(string id, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetContratoCompleto(
+        string id,
+        [FromQuery] bool incluirHistorial,
+        CancellationToken cancellationToken)
     {
-        var contrato = await _mediator.Send(new GetContratoByIdQuery(id), cancellationToken);
-        if (contrato is null) return NotFound();
+        // Por defecto solo contratos activos (pagos, administración). Con incluirHistorial=true
+        // también se devuelven los cerrados (retirado, rematado, anulado) para consultarlos.
+        if (!incluirHistorial)
+        {
+            var contrato = await _mediator.Send(new GetContratoByIdQuery(id), cancellationToken);
+            if (contrato is null) return NotFound();
+        }
 
         var completo = await _mediator.Send(new GetContratoCompletoQuery(id), cancellationToken);
-        return Ok(completo);
+        return completo is null ? NotFound() : Ok(completo);
     }
 
     [HttpGet("clientes/{cedula}/contratos")]

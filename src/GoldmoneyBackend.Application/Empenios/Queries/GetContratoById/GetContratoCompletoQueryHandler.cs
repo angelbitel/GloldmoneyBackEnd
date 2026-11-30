@@ -21,6 +21,8 @@ public sealed class GetContratoCompletoQueryHandler : IRequestHandler<GetContrat
     {
         var completo = await _empeniosReadService.GetContratoCompletoByIdAsync(request.ContratoId, cancellationToken);
         if (completo is null) return null;
+        // Un contrato cerrado ya no admite copia, anulación ni cambios.
+        if (completo.EstadoHistorial is not null) return completo;
 
         // Se agrega el estado administrativo para poder editar el contrato (observación, copia, anulación).
         var clave = new ContratoClave(completo.CodigoEmpresa, completo.CodigoGrupo, completo.NumeroContrato);

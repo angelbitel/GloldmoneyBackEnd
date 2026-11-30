@@ -60,12 +60,17 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("Connection string 'DefaultConnection' no configurada.");
 
+        // La base está en nivel de compatibilidad 100 (sin OPENJSON). Con esto EF traduce
+        // lista.Contains(x) a IN (...) en vez de OPENJSON, que da "Incorrect syntax near '$'".
+        const int nivelCompatibilidadBd = 100;
+
         services.AddDbContext<ApplicationDbContext>(options =>
-            options.UseSqlServer(connectionString, sql =>
-                sql.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName)));
+            options.UseSqlServer(connectionString, sql => sql
+                .MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName)
+                .UseCompatibilityLevel(nivelCompatibilidadBd)));
 
         services.AddDbContext<LegacyDataDbContext>(options =>
-            options.UseSqlServer(connectionString));
+            options.UseSqlServer(connectionString, sql => sql.UseCompatibilityLevel(nivelCompatibilidadBd)));
 
         services.AddScoped<IClienteRepository, ClienteRepository>();
         services.AddScoped<IClienteReadRepository, ClienteReadRepository>();
@@ -87,6 +92,7 @@ public static class DependencyInjection
         services.AddScoped<IEmpeniosReadService, EmpeniosReadService>();
         services.AddScoped<IPagosReadService, PagosReadService>();
         services.AddScoped<IHistorialReadService, HistorialReadService>();
+        services.AddScoped<IConsultasReadService, ConsultasReadService>();
         services.AddScoped<IAbonosRepository, AbonosRepository>();
         services.AddScoped<IRetirosRepository, RetirosRepository>();
         services.AddScoped<ICobrosRepository, CobrosRepository>();
