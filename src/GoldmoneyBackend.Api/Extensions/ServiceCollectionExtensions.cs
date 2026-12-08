@@ -78,7 +78,11 @@ public static class ServiceCollectionExtensions
 
             options.AddPolicy(AuthorizationPolicies.ClientesDelete, policy =>
                 policy.RequireRole("Admin"));
+
+            options.AddPolicy(AuthorizationPolicies.Soporte, policy =>
+                policy.RequireAuthenticatedUser().AddRequirements(new SoporteRequirement()));
         });
+        services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, SoporteAuthorizationHandler>();
 
         services.AddRateLimiter(options =>
         {

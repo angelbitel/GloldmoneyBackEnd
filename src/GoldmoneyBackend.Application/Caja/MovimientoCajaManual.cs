@@ -55,7 +55,7 @@ public sealed record RegistrarMovimientoCajaCommand(
     string Motivo,
     string Usuario,
     string Clave,
-    string UsuarioConectado) : IRequest<MovimientoCajaManualResultDto>;
+    string UsuarioConectado) : IRequest<MovimientoCajaManualResultDto>, Common.Behaviors.IRequestConDatosSensibles;
 
 public sealed record MovimientosCajaRecientesQuery(string CodigoEmpresa, string Tipo) : IRequest<IReadOnlyList<MovimientoCajaRecienteDto>>;
 

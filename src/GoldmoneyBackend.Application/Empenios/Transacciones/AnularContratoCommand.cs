@@ -8,7 +8,7 @@ public sealed record AnularContratoCommand(
     ContratoClave Contrato,
     string UsuarioResponsable,
     string? SupervisorUsuario,
-    string? SupervisorClave) : IRequest<AnularContratoResultDto>;
+    string? SupervisorClave) : IRequest<AnularContratoResultDto>, Common.Behaviors.IRequestConDatosSensibles;
 
 /// <summary>Equivale a Salvar_Anulacion_Recibo + sp_ad_Efectuar_Anulacion_Contrato de SADE.</summary>
 public sealed class AnularContratoCommandHandler : IRequestHandler<AnularContratoCommand, AnularContratoResultDto>

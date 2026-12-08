@@ -10,7 +10,7 @@ namespace GoldmoneyBackend.Application.Sesiones.Commands.ContinuarSesion;
 /// Solo valida la contraseña y que la sesión siga abierta; no modifica datos.
 /// </summary>
 public sealed record ContinuarSesionCommand(string CodigoEmpresa, string Usuario, string Clave, string UsuarioConectado)
-    : IRequest<SesionOperacionDto>;
+    : IRequest<SesionOperacionDto>, Common.Behaviors.IRequestConDatosSensibles;
 
 public sealed class ContinuarSesionCommandHandler : IRequestHandler<ContinuarSesionCommand, SesionOperacionDto>
 {

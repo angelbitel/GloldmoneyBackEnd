@@ -125,6 +125,36 @@ public sealed class UsuariosRepository : IUsuariosRepository
         }
     }
 
+    public async Task ActualizarPermisosAsync(string modulo, string nombreUsuario, UsuarioPermisosDto permisos, CancellationToken cancellationToken)
+    {
+        ValidateRequired(modulo, "modulo");
+        ValidateRequired(nombreUsuario, "nombre_usuario");
+
+        var moduloTrimmed = modulo.Trim();
+        var nombreUsuarioTrimmed = nombreUsuario.Trim();
+        var entity = await _dbContext.Usuarios
+            .FirstOrDefaultAsync(x => x.Modulo == moduloTrimmed && x.NombreUsuario == nombreUsuarioTrimmed, cancellationToken)
+            ?? throw new NotFoundDomainException("Usuario no encontrado en tabla USUARIOS.");
+
+        entity.StatusCuenta = permisos.StatusCuenta;
+        entity.IniciarDia = permisos.IniciarDia;
+        entity.AplicarDescuento = permisos.AplicarDescuento;
+        entity.UsuarioAdmin = permisos.UsuarioAdmin;
+        entity.DatosRetroactivos = permisos.DatosRetroactivos;
+        entity.EfectuarAnulacion = permisos.EfectuarAnulacion;
+        entity.AccesoCashDrawer = permisos.AccesoCashDrawer;
+        entity.UsuarioSoporte = permisos.UsuarioSoporte;
+
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex)
+        {
+            throw new DomainValidationException($"No se pudo actualizar los permisos del usuario. Detalle: {ex.InnerException?.Message ?? ex.Message}");
+        }
+    }
+
     public async Task DeleteAsync(string modulo, string nombreUsuario, CancellationToken cancellationToken)
     {
         ValidateRequired(modulo, "modulo");

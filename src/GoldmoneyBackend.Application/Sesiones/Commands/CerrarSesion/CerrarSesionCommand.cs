@@ -6,7 +6,7 @@ namespace GoldmoneyBackend.Application.Sesiones.Commands.CerrarSesion;
 
 /// <summary>Cierre de caja de la empresa. Requiere la contraseña del usuario conectado o de un administrador.</summary>
 public sealed record CerrarSesionCommand(string CodigoEmpresa, string Usuario, string Clave, string UsuarioConectado)
-    : IRequest<SesionCerradaDto>;
+    : IRequest<SesionCerradaDto>, Common.Behaviors.IRequestConDatosSensibles;
 
 public sealed class CerrarSesionCommandHandler : IRequestHandler<CerrarSesionCommand, SesionCerradaDto>
 {

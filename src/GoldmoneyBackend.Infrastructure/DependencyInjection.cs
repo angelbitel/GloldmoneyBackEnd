@@ -102,6 +102,8 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<ICuentasUsuarioService, CuentasUsuarioService>();
         services.AddScoped<ISoporteService, SoporteService>();
+        services.AddScoped<GoldmoneyBackend.Application.Soporte.Operaciones.ISoporteOperacionesRepository, SoporteOperacionesRepository>();
+        services.AddScoped<GoldmoneyBackend.Application.Soporte.Operaciones.ISoporteCajaRepository, SoporteCajaRepository>();
 
         var correoSection = configuration.GetSection(CorreoOptions.SectionName);
         services.Configure<CorreoOptions>(options =>

@@ -140,6 +140,37 @@ public sealed class UsuariosController : ControllerBase
         return Ok(updated);
     }
 
+    /// <summary>
+    /// Seguridad del Sistema: cambia solo los permisos del usuario (no exige ni modifica la contraseña).
+    /// Un administrador no puede quitarse a sí mismo el permiso de administrador ni bloquear su cuenta.
+    /// </summary>
+    [HttpPut("{modulo}/{nombreUsuario}/permisos")]
+    [ProducesResponseType(typeof(UsuarioDbDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ActualizarPermisos(
+        string modulo, string nombreUsuario, [FromBody] ActualizarPermisosUsuarioRequest request, CancellationToken cancellationToken)
+    {
+        var permisos = new UsuarioPermisosDto(
+            request.CuentaBloqueada ? 1m : 0m,
+            request.IniciarDia ? 1 : 0,
+            request.AplicarDescuento ? 1 : 0,
+            request.UsuarioAdmin ? 1 : 0,
+            request.DatosRetroactivos ? 1 : 0,
+            request.EfectuarAnulacion ? 1 : 0,
+            request.AccesoCashDrawer ? 1 : 0,
+            request.UsuarioSoporte ? 1 : 0);
+
+        var actual = await _usuariosRepository.GetByKeyAsync(modulo, nombreUsuario, cancellationToken);
+        if (actual is null)
+            return Problem(detail: $"Estimado usuario, el usuario {nombreUsuario.Trim()} no existe en el módulo {modulo.Trim()}.", statusCode: StatusCodes.Status404NotFound);
+
+        var esUnoMismo = string.Equals(User.UsuarioResponsable()?.Trim(), nombreUsuario.Trim(), StringComparison.OrdinalIgnoreCase);
+        if (esUnoMismo && (request.CuentaBloqueada || (actual.UsuarioAdmin == 1 && !request.UsuarioAdmin)))
+            return Problem(detail: "Estimado usuario, no puede quitarse el permiso de administrador ni bloquear su propia cuenta.", statusCode: StatusCodes.Status400BadRequest);
+
+        await _usuariosRepository.ActualizarPermisosAsync(modulo, nombreUsuario, permisos, cancellationToken);
+        return Ok(await _usuariosRepository.GetByKeyAsync(modulo, nombreUsuario, cancellationToken));
+    }
+
     [HttpDelete("{modulo}/{nombreUsuario}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(string modulo, string nombreUsuario, CancellationToken cancellationToken)
