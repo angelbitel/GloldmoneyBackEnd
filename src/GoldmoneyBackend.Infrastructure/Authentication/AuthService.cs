@@ -120,12 +120,15 @@ public sealed class AuthService : IAuthService
             ?? _authOptions.RolesUsuarios.GetValueOrDefault(userName.Trim())
             ?? ["Analyst"]).ToList();
 
-        // USUARIOS.usuario_admin = 1 (cuenta activa) => administrador: puede hacer todo en la app.
+        // USUARIOS.usuario_admin = 1 (cuenta activa) => Manager: opera empeños, pagos y clientes.
+        // No da Admin (usuarios, catálogos, parámetros, valor del oro): ese rol se asigna solo en
+        // configuración (Auth:Users / Auth:RolesUsuarios). Soporte ya reconoce usuario_admin por su cuenta.
         if (validationInDatabase == true
             && !roles.Contains("Admin", StringComparer.OrdinalIgnoreCase)
+            && !roles.Contains("Manager", StringComparer.OrdinalIgnoreCase)
             && await EsUsuarioAdminAsync(userName, cancellationToken))
         {
-            roles.Add("Admin");
+            roles.Add("Manager");
         }
 
         var nowUtc = DateTime.UtcNow;
