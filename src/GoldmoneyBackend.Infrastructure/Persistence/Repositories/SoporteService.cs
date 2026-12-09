@@ -58,6 +58,13 @@ public sealed class SoporteService : ISoporteService
 
         var query = _db.Tickets.AsNoTracking();
 
+        // Fuera de la bandeja de soporte, cada usuario lista solo los casos que abrió.
+        if (!bandeja)
+        {
+            var yo = usuario.Usuario.Trim();
+            query = query.Where(x => x.Usuario == yo);
+        }
+
         if (!string.IsNullOrWhiteSpace(filtro.CodigoEmpresa))
         {
             var empresa = filtro.CodigoEmpresa.Trim();
@@ -125,7 +132,7 @@ public sealed class SoporteService : ISoporteService
     public async Task<TicketDetalleDto> GetTicketAsync(UsuarioSoporte usuario, int idTicket, CancellationToken cancellationToken)
     {
         var esSoporte = await EsSoporteAsync(usuario, cancellationToken);
-        return await GetDetalleAsync(idTicket, esSoporte, null, cancellationToken);
+        return await GetDetalleAsync(idTicket, usuario, esSoporte, null, cancellationToken);
     }
 
     public async Task<TicketDetalleDto> CrearAsync(UsuarioSoporte usuario, CrearTicketDto dto, CancellationToken cancellationToken)
@@ -190,7 +197,7 @@ public sealed class SoporteService : ISoporteService
         _db.Tickets.Add(ticket);
         await _db.SaveChangesAsync(cancellationToken);
 
-        return await GetDetalleAsync(ticket.Id, esSoporte, primero.Id, cancellationToken);
+        return await GetDetalleAsync(ticket.Id, usuario, esSoporte, primero.Id, cancellationToken);
     }
 
     public async Task<TicketDetalleDto> ResponderAsync(UsuarioSoporte usuario, int idTicket, ResponderTicketDto dto, CancellationToken cancellationToken)
@@ -200,6 +207,7 @@ public sealed class SoporteService : ISoporteService
 
         var esSoporte = await EsSoporteAsync(usuario, cancellationToken);
         var ticket = await FindTicketAsync(idTicket, cancellationToken);
+        AsegurarAcceso(ticket, usuario, esSoporte);
 
         if (dto.EsInterno && !esSoporte)
         {
@@ -256,13 +264,14 @@ public sealed class SoporteService : ISoporteService
         }
 
         await _db.SaveChangesAsync(cancellationToken);
-        return await GetDetalleAsync(ticket.Id, esSoporte, nuevo.Id, cancellationToken);
+        return await GetDetalleAsync(ticket.Id, usuario, esSoporte, nuevo.Id, cancellationToken);
     }
 
     public async Task<TicketDetalleDto> CerrarAsync(UsuarioSoporte usuario, int idTicket, CancellationToken cancellationToken)
     {
         var esSoporte = await EsSoporteAsync(usuario, cancellationToken);
         var ticket = await FindTicketAsync(idTicket, cancellationToken);
+        AsegurarAcceso(ticket, usuario, esSoporte);
 
         if (ticket.Estado != "Cerrado")
         {
@@ -272,7 +281,7 @@ public sealed class SoporteService : ISoporteService
             await _db.SaveChangesAsync(cancellationToken);
         }
 
-        return await GetDetalleAsync(ticket.Id, esSoporte, null, cancellationToken);
+        return await GetDetalleAsync(ticket.Id, usuario, esSoporte, null, cancellationToken);
     }
 
     public async Task<TicketDetalleDto> ActualizarAsync(UsuarioSoporte usuario, int idTicket, ActualizarTicketDto dto, CancellationToken cancellationToken)
@@ -324,7 +333,7 @@ public sealed class SoporteService : ISoporteService
 
         ticket.FechaActualizacionUtc = ahora;
         await _db.SaveChangesAsync(cancellationToken);
-        return await GetDetalleAsync(ticket.Id, true, null, cancellationToken);
+        return await GetDetalleAsync(ticket.Id, usuario, true, null, cancellationToken);
     }
 
     public async Task<IReadOnlyList<AgenteSoporteDto>> GetAgentesAsync(CancellationToken cancellationToken)
@@ -413,7 +422,7 @@ public sealed class SoporteService : ISoporteService
         await _db.SaveChangesAsync(cancellationToken);
 
         var esSoporte = await EsSoporteAsync(usuario, cancellationToken);
-        return await GetDetalleAsync(idTicket, esSoporte, null, cancellationToken);
+        return await GetDetalleAsync(idTicket, usuario, esSoporte, null, cancellationToken);
     }
 
     public async Task<AdjuntoArchivoDto> GetAdjuntoAsync(UsuarioSoporte usuario, int idTicket, int idAdjunto, CancellationToken cancellationToken)
@@ -421,14 +430,16 @@ public sealed class SoporteService : ISoporteService
         var datos = await (
                 from a in _db.TicketAdjuntos.AsNoTracking()
                 join m in _db.TicketMensajes.AsNoTracking() on a.MensajeId equals m.Id
+                join t in _db.Tickets.AsNoTracking() on m.TicketId equals t.Id
                 where a.Id == idAdjunto && m.TicketId == idTicket
-                select new { a.Nombre, a.ContentType, a.Contenido, m.EsInterno })
+                select new { a.Nombre, a.ContentType, a.Contenido, m.EsInterno, UsuarioTicket = t.Usuario })
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundDomainException("No existe el archivo.");
 
-        if (datos.EsInterno && !await EsSoporteAsync(usuario, cancellationToken))
+        var esSoporte = await EsSoporteAsync(usuario, cancellationToken);
+        if (!esSoporte && (datos.EsInterno || !EsPropio(datos.UsuarioTicket, usuario)))
         {
-            throw new System.Security.SecurityException();
+            throw new NotFoundDomainException("No existe el archivo.");
         }
 
         return new AdjuntoArchivoDto(datos.Nombre, datos.ContentType, datos.Contenido);
@@ -440,10 +451,27 @@ public sealed class SoporteService : ISoporteService
         await _db.Tickets.FirstOrDefaultAsync(x => x.Id == idTicket, cancellationToken)
         ?? throw new NotFoundDomainException("No existe el caso.");
 
-    private async Task<TicketDetalleDto> GetDetalleAsync(int idTicket, bool esSoporte, int? idMensajeNuevo, CancellationToken cancellationToken)
+    /// <summary>
+    /// Quien no es de soporte solo ve los casos que abrió. Se responde 404 (no 403) para no
+    /// revelar qué números de caso existen.
+    /// </summary>
+    private static void AsegurarAcceso(Ticket ticket, UsuarioSoporte usuario, bool esSoporte)
+    {
+        if (!esSoporte && !EsPropio(ticket.Usuario, usuario))
+        {
+            throw new NotFoundDomainException("No existe el caso.");
+        }
+    }
+
+    private static bool EsPropio(string? usuarioTicket, UsuarioSoporte usuario) =>
+        string.Equals(usuarioTicket?.Trim(), usuario.Usuario.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private async Task<TicketDetalleDto> GetDetalleAsync(
+        int idTicket, UsuarioSoporte usuario, bool esSoporte, int? idMensajeNuevo, CancellationToken cancellationToken)
     {
         var ticket = await _db.Tickets.AsNoTracking().FirstOrDefaultAsync(x => x.Id == idTicket, cancellationToken)
             ?? throw new NotFoundDomainException("No existe el caso.");
+        AsegurarAcceso(ticket, usuario, esSoporte);
 
         var mensajes = await _db.TicketMensajes
             .AsNoTracking()

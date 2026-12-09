@@ -48,6 +48,7 @@ public sealed class SesionesController : ControllerBase
 
     /// <summary>Depósito o retiro de dinero en caja (SADE: Modificación de caja). Requiere la clave del usuario o de un administrador.</summary>
     [HttpPost("caja/{codigoEmpresa}/movimientos")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     [ProducesResponseType(typeof(MovimientoCajaManualResultDto), StatusCodes.Status201Created)]
     public async Task<IActionResult> RegistrarMovimientoManual(
         string codigoEmpresa, [FromBody] MovimientoCajaRequest request, CancellationToken cancellationToken)
@@ -106,6 +107,7 @@ public sealed class SesionesController : ControllerBase
 
     /// <summary>Cierre de caja: registra el valor final y deja la sesión cerrada (status 1).</summary>
     [HttpPost("cerrar")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     [ProducesResponseType(typeof(SesionCerradaDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> Cerrar([FromBody] CerrarSesionRequest request, CancellationToken cancellationToken)
     {
@@ -118,6 +120,7 @@ public sealed class SesionesController : ControllerBase
 
     /// <summary>Entrar a la sesión de caja ya abierta: valida la contraseña (no modifica datos).</summary>
     [HttpPost("continuar")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     [ProducesResponseType(typeof(GoldmoneyBackend.Application.Empenios.Transacciones.SesionOperacionDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> Continuar([FromBody] CerrarSesionRequest request, CancellationToken cancellationToken)
     {

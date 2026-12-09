@@ -11,6 +11,7 @@ using System.Security.Claims;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace GoldmoneyBackend.Api.Controllers;
 
@@ -139,6 +140,7 @@ public sealed class EmpeniosController : ControllerBase
     }
 
     [HttpPost("contratos/{codigoEmpresa}/{codigoGrupo:int}/{numeroContrato}/anular")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     [Authorize(Policy = AuthorizationPolicies.ClientesWrite)]
     [ProducesResponseType(typeof(AnularContratoResultDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> AnularContrato(

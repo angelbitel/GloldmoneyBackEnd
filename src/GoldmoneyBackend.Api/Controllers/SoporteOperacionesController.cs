@@ -4,6 +4,7 @@ using GoldmoneyBackend.Application.Soporte.Operaciones;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace GoldmoneyBackend.Api.Controllers;
 
@@ -95,6 +96,7 @@ public sealed class SoporteOperacionesController : ControllerBase
 
     /// <summary>Op. 1 — eliminar el contrato del inventario.</summary>
     [HttpPost("contratos/" + Contrato + "/eliminar")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     public Task<IActionResult> EliminarContrato(
         string codigoEmpresa, int codigoGrupo, string numeroContrato, [FromBody] EliminarContratoRequest r, CancellationToken ct) =>
         Enviar(u => new EliminarContratoSoporteCommand(
@@ -102,6 +104,7 @@ public sealed class SoporteOperacionesController : ControllerBase
 
     /// <summary>Op. 2 — eliminar pagos.</summary>
     [HttpPost("contratos/" + Contrato + "/pagos/eliminar")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     public Task<IActionResult> EliminarPagos(
         string codigoEmpresa, int codigoGrupo, string numeroContrato, [FromBody] EliminarPagosRequest r, CancellationToken ct) =>
         Enviar(u => new EliminarPagosSoporteCommand(
@@ -109,6 +112,7 @@ public sealed class SoporteOperacionesController : ControllerBase
 
     /// <summary>Op. 4 — eliminar copias de recibo.</summary>
     [HttpPost("contratos/" + Contrato + "/copias/eliminar")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     public Task<IActionResult> EliminarCopias(
         string codigoEmpresa, int codigoGrupo, string numeroContrato, [FromBody] EliminarNumerosRequest r, CancellationToken ct) =>
         Enviar(u => new EliminarCopiasSoporteCommand(
@@ -116,6 +120,7 @@ public sealed class SoporteOperacionesController : ControllerBase
 
     /// <summary>Op. 8 — modificar las generales del contrato y sus prendas.</summary>
     [HttpPut("contratos/" + Contrato)]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     public Task<IActionResult> ModificarContrato(
         string codigoEmpresa, int codigoGrupo, string numeroContrato, [FromBody] ModificarContratoRequest r, CancellationToken ct) =>
         Enviar(u => new ModificarContratoSoporteCommand(
@@ -124,6 +129,7 @@ public sealed class SoporteOperacionesController : ControllerBase
 
     /// <summary>Op. 9 — modificar un pago.</summary>
     [HttpPut("contratos/" + Contrato + "/pagos/{numeroPago:int}")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     public Task<IActionResult> ModificarPago(
         string codigoEmpresa, int codigoGrupo, string numeroContrato, int numeroPago, [FromBody] ModificarPagoRequest r, CancellationToken ct) =>
         Enviar(u => new ModificarPagoSoporteCommand(
@@ -132,6 +138,7 @@ public sealed class SoporteOperacionesController : ControllerBase
 
     /// <summary>Op. 14 — contrato confiscado por la policía.</summary>
     [HttpPost("contratos/" + Contrato + "/confiscar")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     public Task<IActionResult> Confiscar(
         string codigoEmpresa, int codigoGrupo, string numeroContrato, [FromBody] AutorizacionRequest r, CancellationToken ct) =>
         Enviar(u => new ConfiscarContratoSoporteCommand(Clave(codigoEmpresa, codigoGrupo, numeroContrato), u, r.Usuario, r.Clave), ct);
@@ -147,12 +154,14 @@ public sealed class SoporteOperacionesController : ControllerBase
 
     /// <summary>Op. 3 — eliminar el retiro y devolver el contrato al inventario.</summary>
     [HttpPost("retiros/" + Contrato + "/eliminar")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     public Task<IActionResult> EliminarRetiro(
         string codigoEmpresa, int codigoGrupo, string numeroContrato, [FromBody] ReconstruirRequest r, CancellationToken ct) =>
         Enviar(u => new EliminarRetiroSoporteCommand(Clave(codigoEmpresa, codigoGrupo, numeroContrato), r.ReconstruirCaja, u, r.Usuario, r.Clave), ct);
 
     /// <summary>Op. 10 — modificar el retiro.</summary>
     [HttpPut("retiros/" + Contrato)]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     public Task<IActionResult> ModificarRetiro(
         string codigoEmpresa, int codigoGrupo, string numeroContrato, [FromBody] ModificarRetiroRequest r, CancellationToken ct) =>
         Enviar(u => new ModificarRetiroSoporteCommand(
@@ -169,6 +178,7 @@ public sealed class SoporteOperacionesController : ControllerBase
 
     /// <summary>Op. 6 — devolver al inventario un contrato anulado.</summary>
     [HttpPost("anulados/" + Contrato + "/revertir")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     public Task<IActionResult> RevertirAnulacion(
         string codigoEmpresa, int codigoGrupo, string numeroContrato, [FromBody] ReconstruirRequest r, CancellationToken ct) =>
         Enviar(u => new RevertirAnulacionSoporteCommand(Clave(codigoEmpresa, codigoGrupo, numeroContrato), r.ReconstruirCaja, u, r.Usuario, r.Clave), ct);
@@ -184,6 +194,7 @@ public sealed class SoporteOperacionesController : ControllerBase
 
     /// <summary>Op. 13 — cambiar la identificación del cliente.</summary>
     [HttpPost("clientes/cambiar-id")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     public Task<IActionResult> CambiarCedula([FromBody] CambiarCedulaRequest r, CancellationToken ct) =>
         Enviar(u => new CambiarCedulaSoporteCommand(
             r.CodigoEmpresa ?? string.Empty, r.IdAnterior ?? string.Empty, r.IdNuevo ?? string.Empty, u, r.Usuario, r.Clave), ct);
@@ -198,11 +209,13 @@ public sealed class SoporteOperacionesController : ControllerBase
 
     /// <summary>Op. 5 — eliminar depósitos/retiros de dinero.</summary>
     [HttpPost("caja/{codigoEmpresa}/movimientos-manuales/eliminar")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     public Task<IActionResult> EliminarMovimientosManuales(string codigoEmpresa, [FromBody] EliminarMovimientosManualesRequest r, CancellationToken ct) =>
         Enviar(u => new EliminarMovimientosManualesSoporteCommand(codigoEmpresa, r.Movimientos ?? [], r.ReconstruirCaja, u, r.Usuario, r.Clave), ct);
 
     /// <summary>Op. 12 — modificar un depósito/retiro de dinero.</summary>
     [HttpPut("caja/{codigoEmpresa}/movimientos-manuales/{numeroMovimiento:int}/{tipo}")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     public Task<IActionResult> ModificarMovimientoManual(
         string codigoEmpresa, int numeroMovimiento, string tipo, [FromBody] ModificarMovimientoManualRequest r, CancellationToken ct) =>
         Enviar(u => new ModificarMovimientoManualSoporteCommand(
@@ -222,11 +235,13 @@ public sealed class SoporteOperacionesController : ControllerBase
 
     /// <summary>Op. 11 — modificar los montos de las sesiones.</summary>
     [HttpPut("caja/{codigoEmpresa}/sesiones")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     public Task<IActionResult> ModificarSesiones(string codigoEmpresa, [FromBody] ModificarSesionesRequest r, CancellationToken ct) =>
         Enviar(u => new ModificarSesionesSoporteCommand(codigoEmpresa, r.Sesiones ?? [], u, r.Usuario, r.Clave), ct);
 
     /// <summary>Op. 7 — eliminar la última apertura de sesión.</summary>
     [HttpPost("caja/{codigoEmpresa}/sesiones/ultima/eliminar")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     public Task<IActionResult> EliminarSesion(string codigoEmpresa, [FromBody] EliminarSesionRequest r, CancellationToken ct) =>
         Enviar(u => new EliminarSesionSoporteCommand(codigoEmpresa, r.FechaApertura, u, r.Usuario, r.Clave), ct);
 
@@ -237,6 +252,7 @@ public sealed class SoporteOperacionesController : ControllerBase
 
     /// <summary>Op. 15 — actualizar el movimiento del día.</summary>
     [HttpPost("caja/{codigoEmpresa}/movimiento-temporal/actualizar")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     public Task<IActionResult> ActualizarMovimientoTemporal(string codigoEmpresa, [FromBody] AutorizacionRequest r, CancellationToken ct) =>
         Enviar(u => new ActualizarMovimientoTemporalSoporteCommand(codigoEmpresa, u, r.Usuario, r.Clave), ct);
 
@@ -247,6 +263,7 @@ public sealed class SoporteOperacionesController : ControllerBase
 
     /// <summary>Reconstrucción de caja desde una fecha.</summary>
     [HttpPost("caja/{codigoEmpresa}/reconstruccion")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     public Task<IActionResult> ReconstruirCaja(string codigoEmpresa, [FromBody] ReconstruirCajaRequest r, CancellationToken ct) =>
         Enviar(u => new ReconstruirCajaSoporteCommand(codigoEmpresa, r.Desde, u, r.Usuario, r.Clave), ct);
 

@@ -7,4 +7,11 @@ public static class RateLimitPolicies
 
     /// <summary>Endpoints que comprueban el PIN o la contraseña del usuario conectado: límite por usuario.</summary>
     public const string VerificacionPin = "VerificacionPin";
+
+    /// <summary>
+    /// Endpoints que comprueban una contraseña (la del usuario conectado, la de un administrador,
+    /// un supervisor o un usuario de soporte): límite por usuario conectado para que no sirvan
+    /// para adivinar claves probando.
+    /// </summary>
+    public const string VerificacionClave = "VerificacionClave";
 }

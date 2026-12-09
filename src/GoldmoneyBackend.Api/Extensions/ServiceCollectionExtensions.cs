@@ -110,6 +110,18 @@ public static class ServiceCollectionExtensions
                         Window = TimeSpan.FromMinutes(5),
                         QueueLimit = 0
                     }));
+
+            // Contraseñas de caja, supervisor y soporte: holgado para el trabajo normal,
+            // pero corta los intentos masivos contra la clave de un administrador.
+            options.AddPolicy(RateLimitPolicies.VerificacionClave, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.User.UsuarioResponsable()?.ToLowerInvariant() ?? "anonimo",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 20,
+                        Window = TimeSpan.FromMinutes(5),
+                        QueueLimit = 0
+                    }));
         });
 
         return services;
