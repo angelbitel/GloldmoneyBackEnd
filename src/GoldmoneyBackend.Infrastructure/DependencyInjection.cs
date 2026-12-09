@@ -92,6 +92,7 @@ public static class DependencyInjection
         services.AddScoped<IEmpeniosReadService, EmpeniosReadService>();
         services.AddScoped<IPagosReadService, PagosReadService>();
         services.AddScoped<IHistorialReadService, HistorialReadService>();
+        services.AddScoped<ITableroGerenciaReadService, TableroGerenciaReadService>();
         services.AddScoped<IConsultasReadService, ConsultasReadService>();
         services.AddScoped<IAbonosRepository, AbonosRepository>();
         services.AddScoped<IRetirosRepository, RetirosRepository>();
