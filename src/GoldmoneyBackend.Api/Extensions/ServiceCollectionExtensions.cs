@@ -88,8 +88,8 @@ public static class ServiceCollectionExtensions
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-            // Detrás de un proxy (Render) todas las peticiones pueden llegar con la misma IP:
-            // el límite es holgado y el handler limita además las solicitudes por usuario.
+            // Por IP del cliente (en Render, la de X-Forwarded-For: ver Program.cs). El límite es
+            // holgado por si varias sucursales salen por la misma IP; el handler limita además por usuario.
             options.AddPolicy(RateLimitPolicies.RecuperacionContrasena, context =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     context.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
