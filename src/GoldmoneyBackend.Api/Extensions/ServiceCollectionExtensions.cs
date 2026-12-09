@@ -100,6 +100,19 @@ public static class ServiceCollectionExtensions
                         QueueLimit = 0
                     }));
 
+            // Inicio de sesión por IP: frena a quien prueba muchos usuarios desde un mismo equipo.
+            // Holgado porque una sucursal entera sale por la misma IP y los aciertos también cuentan;
+            // el bloqueo por usuario tras varios fallos está en LoginCommandHandler.
+            options.AddPolicy(RateLimitPolicies.InicioSesion, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 30,
+                        Window = TimeSpan.FromMinutes(5),
+                        QueueLimit = 0
+                    }));
+
             // El PIN es corto: pocos intentos por usuario para que no se pueda adivinar probando.
             options.AddPolicy(RateLimitPolicies.VerificacionPin, context =>
                 RateLimitPartition.GetFixedWindowLimiter(

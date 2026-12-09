@@ -100,6 +100,8 @@ public static class DependencyInjection
         services.AddScoped<IAdministracionReadService, AdministracionReadService>();
         services.AddScoped<IContratosVencidosRepository, ContratosVencidosRepository>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddMemoryCache();
+        services.AddSingleton<IControlIntentosInicioSesion, ControlIntentosInicioSesion>();
         services.AddScoped<ICuentasUsuarioService, CuentasUsuarioService>();
         services.AddScoped<ISoporteService, SoporteService>();
         services.AddScoped<GoldmoneyBackend.Application.Soporte.Operaciones.ISoporteOperacionesRepository, SoporteOperacionesRepository>();

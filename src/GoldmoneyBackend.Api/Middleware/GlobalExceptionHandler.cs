@@ -85,6 +85,12 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
                 conflict.Message,
                 null),
 
+            TooManyAttemptsDomainException demasiados => (
+                StatusCodes.Status429TooManyRequests,
+                "Too many requests",
+                demasiados.Message,
+                null),
+
             _ => (
                 (int)HttpStatusCode.InternalServerError,
                 "Internal server error",

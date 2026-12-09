@@ -24,10 +24,13 @@ public sealed class AuthController : ControllerBase
         _mediator = mediator;
     }
 
+    /// <summary>Inicia sesión. 429 si la IP hizo demasiadas peticiones o el usuario acumuló demasiados fallos.</summary>
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.InicioSesion)]
     [HttpPost("login")]
     [ProducesResponseType(typeof(AuthTokenDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
     {
         var token = await _mediator.Send(new LoginCommand(request.UserName, request.Password), cancellationToken);
