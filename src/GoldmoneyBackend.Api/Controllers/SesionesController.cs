@@ -68,11 +68,22 @@ public sealed class SesionesController : ControllerBase
     public async Task<IActionResult> PrevisualizarSaldos(string codigoEmpresa, CancellationToken cancellationToken) =>
         Ok(await _mediator.Send(new ActualizarSaldosCommand(codigoEmpresa, false), cancellationToken));
 
-    /// <summary>Actualizar saldos (SADE sp_Actualizar_Saldos_de_la_Empresa) de los contratos que usan esta caja.</summary>
+    /// <summary>
+    /// Actualizar saldos (SADE sp_Actualizar_Saldos_de_la_Empresa) de los contratos que usan esta caja.
+    /// Requiere la clave del usuario o de un administrador.
+    /// </summary>
     [HttpPost("caja/{codigoEmpresa}/actualizar-saldos")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     [ProducesResponseType(typeof(ActualizacionSaldosDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> ActualizarSaldos(string codigoEmpresa, CancellationToken cancellationToken) =>
-        Ok(await _mediator.Send(new ActualizarSaldosCommand(codigoEmpresa, true), cancellationToken));
+    public async Task<IActionResult> ActualizarSaldos(
+        string codigoEmpresa, [FromBody] ConfirmacionClaveRequest request, CancellationToken cancellationToken)
+    {
+        var usuarioConectado = User.UsuarioResponsable();
+        if (string.IsNullOrWhiteSpace(usuarioConectado)) return Unauthorized();
+
+        return Ok(await _mediator.Send(
+            new ActualizarSaldosCommand(codigoEmpresa, true, usuarioConectado, request.Usuario, request.Clave), cancellationToken));
+    }
 
     [HttpGet("empresas-pendientes")]
     [ProducesResponseType(typeof(IReadOnlyList<EstadoSesionEmpresaDto>), StatusCodes.Status200OK)]
@@ -135,3 +146,5 @@ public sealed class SesionesController : ControllerBase
 public sealed record MovimientoCajaRequest(string Tipo, decimal Monto, string Motivo, string Usuario, string Clave);
 
 public sealed record CerrarSesionRequest(string CodigoEmpresa, string Usuario, string Clave);
+
+public sealed record ConfirmacionClaveRequest(string? Usuario, string? Clave);

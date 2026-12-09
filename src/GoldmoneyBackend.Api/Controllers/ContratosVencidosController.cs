@@ -6,6 +6,7 @@ using GoldmoneyBackend.Application.Empenios.Vencidos;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace GoldmoneyBackend.Api.Controllers;
 
@@ -85,21 +86,30 @@ public sealed class ContratosVencidosController : ControllerBase
         return Ok(await _mediator.Send(new DetalleContratoVencidoQuery(clave, modo), cancellationToken));
     }
 
+    /// <summary>Retira los contratos al inventario de la casa. Requiere la clave del usuario o de un administrador.</summary>
     [HttpPost("retirar")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     [ProducesResponseType(typeof(ProcesoVencidosResultDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> Retirar([FromBody] ProcesoContratosRequest request, CancellationToken cancellationToken)
     {
         var usuario = UsuarioActual();
         if (usuario is null) return Unauthorized();
 
-        return Ok(await _mediator.Send(new RetirarContratosVencidosCommand(request.Contratos ?? [], usuario), cancellationToken));
+        return Ok(await _mediator.Send(
+            new RetirarContratosVencidosCommand(request.Contratos ?? [], usuario, request.Usuario, request.Clave), cancellationToken));
     }
 
+    /// <summary>Restablece contratos retirados. Requiere la clave del usuario o de un administrador.</summary>
     [HttpPost("deshacer")]
+    [EnableRateLimiting(RateLimitPolicies.VerificacionClave)]
     [ProducesResponseType(typeof(ProcesoVencidosResultDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> Deshacer([FromBody] ProcesoContratosRequest request, CancellationToken cancellationToken)
     {
-        return Ok(await _mediator.Send(new DeshacerRetiroContratosCommand(request.Contratos ?? []), cancellationToken));
+        var usuario = UsuarioActual();
+        if (usuario is null) return Unauthorized();
+
+        return Ok(await _mediator.Send(
+            new DeshacerRetiroContratosCommand(request.Contratos ?? [], usuario, request.Usuario, request.Clave), cancellationToken));
     }
 
     private string? UsuarioActual() =>
@@ -108,4 +118,4 @@ public sealed class ContratosVencidosController : ControllerBase
         ?? User.FindFirstValue(ClaimTypes.Name);
 }
 
-public sealed record ProcesoContratosRequest(IReadOnlyList<ContratoClave>? Contratos);
+public sealed record ProcesoContratosRequest(IReadOnlyList<ContratoClave>? Contratos, string? Usuario, string? Clave);

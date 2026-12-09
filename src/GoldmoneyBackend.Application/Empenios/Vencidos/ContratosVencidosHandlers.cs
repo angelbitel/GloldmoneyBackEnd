@@ -1,3 +1,4 @@
+using GoldmoneyBackend.Application.Common;
 using GoldmoneyBackend.Application.Common.Interfaces;
 using GoldmoneyBackend.Application.Empenios.Transacciones;
 using GoldmoneyBackend.Domain.Common;
@@ -18,10 +19,13 @@ public sealed record ClavesContratosVencidosQuery(FiltroContratosVencidos Filtro
 
 public sealed record DetalleContratoVencidoQuery(ContratoClave Contrato, ModoVencidos Modo) : IRequest<DetalleContratoVencidoDto>;
 
-public sealed record RetirarContratosVencidosCommand(IReadOnlyList<ContratoClave> Contratos, string UsuarioResponsable)
-    : IRequest<ProcesoVencidosResultDto>;
+public sealed record RetirarContratosVencidosCommand(
+    IReadOnlyList<ContratoClave> Contratos, string UsuarioResponsable, string? Usuario, string? Clave)
+    : IRequest<ProcesoVencidosResultDto>, Common.Behaviors.IRequestConDatosSensibles;
 
-public sealed record DeshacerRetiroContratosCommand(IReadOnlyList<ContratoClave> Contratos) : IRequest<ProcesoVencidosResultDto>;
+public sealed record DeshacerRetiroContratosCommand(
+    IReadOnlyList<ContratoClave> Contratos, string UsuarioResponsable, string? Usuario, string? Clave)
+    : IRequest<ProcesoVencidosResultDto>, Common.Behaviors.IRequestConDatosSensibles;
 
 internal static class ContratosVencidosMapper
 {
@@ -176,6 +180,7 @@ public sealed class RetirarContratosVencidosCommandHandler : IRequestHandler<Ret
     public async Task<ProcesoVencidosResultDto> Handle(RetirarContratosVencidosCommand request, CancellationToken cancellationToken)
     {
         var claves = ContratosVencidosMapper.Normalizar(request.Contratos);
+        await ConfirmacionClave.ValidarAsync(_transacciones, request.UsuarioResponsable, request.Usuario, request.Clave, cancellationToken);
         var usuario = Usuario.Normalizar(request.UsuarioResponsable);
         var contextos = new Dictionary<string, ContextoVencimiento>();
         var capital = 0m;
@@ -211,15 +216,18 @@ public sealed class RetirarContratosVencidosCommandHandler : IRequestHandler<Ret
 public sealed class DeshacerRetiroContratosCommandHandler : IRequestHandler<DeshacerRetiroContratosCommand, ProcesoVencidosResultDto>
 {
     private readonly IContratosVencidosRepository _repository;
+    private readonly ITransaccionesContratoRepository _transacciones;
 
-    public DeshacerRetiroContratosCommandHandler(IContratosVencidosRepository repository)
+    public DeshacerRetiroContratosCommandHandler(IContratosVencidosRepository repository, ITransaccionesContratoRepository transacciones)
     {
         _repository = repository;
+        _transacciones = transacciones;
     }
 
     public async Task<ProcesoVencidosResultDto> Handle(DeshacerRetiroContratosCommand request, CancellationToken cancellationToken)
     {
         var claves = ContratosVencidosMapper.Normalizar(request.Contratos);
+        await ConfirmacionClave.ValidarAsync(_transacciones, request.UsuarioResponsable, request.Usuario, request.Clave, cancellationToken);
         var capital = 0m;
         var series = new List<string>();
 
