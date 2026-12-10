@@ -18,18 +18,15 @@ public sealed class UsuariosController : ControllerBase
     private readonly IUsuariosRepository _usuariosRepository;
     private readonly ICuentasUsuarioService _cuentasUsuarioService;
     private readonly IMediator _mediator;
-    private readonly IRolesUsuarioRepository _rolesUsuario;
 
     public UsuariosController(
         IUsuariosRepository usuariosRepository,
         ICuentasUsuarioService cuentasUsuarioService,
-        IMediator mediator,
-        IRolesUsuarioRepository rolesUsuario)
+        IMediator mediator)
     {
         _usuariosRepository = usuariosRepository;
         _cuentasUsuarioService = cuentasUsuarioService;
         _mediator = mediator;
-        _rolesUsuario = rolesUsuario;
     }
 
     [HttpGet]
@@ -39,40 +36,12 @@ public sealed class UsuariosController : ControllerBase
         var usuarios = await _usuariosRepository.GetAllAsync(cancellationToken);
         var correos = await _cuentasUsuarioService.GetCorreosAsync(cancellationToken);
         var conPin = await _cuentasUsuarioService.GetUsuariosConPinAsync(cancellationToken);
-        var roles = await _rolesUsuario.GetRolPorUsuarioAsync(cancellationToken);
 
         return Ok(usuarios.Select(u => u with
         {
             Correo = correos.GetValueOrDefault(u.NombreUsuario.Trim()),
-            TienePin = conPin.Contains(u.NombreUsuario.Trim()),
-            IdRol = roles.TryGetValue(u.NombreUsuario.Trim(), out var idRol) ? idRol : null
+            TienePin = conPin.Contains(u.NombreUsuario.Trim())
         }));
-    }
-
-    /// <summary>
-    /// Catálogo de roles (tabla ROLES). Disponible = false mientras no se aplique
-    /// deploy/sql/roles_usuarios.sql en la base.
-    /// </summary>
-    [HttpGet("roles")]
-    [ProducesResponseType(typeof(RolesUsuarioDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetRoles(CancellationToken cancellationToken) =>
-        Ok(await _rolesUsuario.GetRolesAsync(cancellationToken));
-
-    /// <summary>
-    /// Asigna el rol del usuario en todos sus módulos (null = automático). Aplica desde su
-    /// próximo inicio de sesión. Nadie puede cambiar su propio rol.
-    /// </summary>
-    [HttpPut("{nombreUsuario}/rol")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> AsignarRol(string nombreUsuario, [FromBody] AsignarRolUsuarioRequest request, CancellationToken cancellationToken)
-    {
-        if (string.Equals(User.UsuarioResponsable()?.Trim(), nombreUsuario.Trim(), StringComparison.OrdinalIgnoreCase))
-            return Problem(detail: "Estimado usuario, no puede cambiar su propio rol.", statusCode: StatusCodes.Status400BadRequest);
-
-        await _rolesUsuario.AsignarRolAsync(nombreUsuario, request.IdRol, cancellationToken);
-        return NoContent();
     }
 
     /// <summary>

@@ -13,6 +13,4 @@ public sealed record UsuarioDbDto(
     int? AccesoCashDrawer,
     int? UsuarioSoporte,
     string? Correo = null,
-    bool TienePin = false,
-    /// <summary>Rol asignado en USUARIOS.id_rol; null = automático (por usuario_admin).</summary>
-    int? IdRol = null);
+    bool TienePin = false);
