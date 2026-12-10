@@ -101,6 +101,7 @@ public static class DependencyInjection
         services.AddScoped<IAdministracionReadService, AdministracionReadService>();
         services.AddScoped<IContratosVencidosRepository, ContratosVencidosRepository>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IRolesUsuarioRepository, RolesUsuarioRepository>();
         services.AddMemoryCache();
         services.AddSingleton<IControlIntentosInicioSesion, ControlIntentosInicioSesion>();
         services.AddScoped<ICuentasUsuarioService, CuentasUsuarioService>();

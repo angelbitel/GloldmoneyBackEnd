@@ -198,7 +198,8 @@ public sealed class UsuariosRepository : IUsuariosRepository
             x.AccesoCashDrawer,
             x.UsuarioSoporte,
             null,
-            false);
+            false,
+            null);
     }
 
     private static void ValidateDto(UsuarioDbUpsertDto dto)
