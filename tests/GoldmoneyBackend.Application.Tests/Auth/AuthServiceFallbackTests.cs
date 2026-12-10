@@ -6,6 +6,7 @@ using GoldmoneyBackend.Infrastructure.Authentication;
 using GoldmoneyBackend.Infrastructure.Authentication.Models;
 using GoldmoneyBackend.Infrastructure.Persistence;
 using GoldmoneyBackend.Infrastructure.Persistence.Legacy;
+using GoldmoneyBackend.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -37,12 +38,14 @@ public sealed class AuthServiceFallbackTests
             ]
         });
 
+        var legacy = CreateBrokenDbContext<LegacyDataDbContext>(o => new LegacyDataDbContext(o));
         var sut = new AuthService(
             options,
             authOptions,
-            CreateBrokenDbContext<LegacyDataDbContext>(o => new LegacyDataDbContext(o)),
+            legacy,
             CreateBrokenDbContext<ApplicationDbContext>(o => new ApplicationDbContext(o)),
-            new HasherContrasenas(Options.Create(new ContrasenasOptions())));
+            new HasherContrasenas(Options.Create(new ContrasenasOptions())),
+            new RolesUsuarioRepository(legacy));
 
         var result = await sut.LoginAsync("copilot", "Copilot123!", CancellationToken.None);
 

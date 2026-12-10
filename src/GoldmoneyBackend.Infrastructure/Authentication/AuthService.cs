@@ -53,19 +53,22 @@ public sealed class AuthService : IAuthService
     private readonly LegacyDataDbContext _legacyDataDbContext;
     private readonly ApplicationDbContext _applicationDbContext;
     private readonly HasherContrasenas _hasher;
+    private readonly IRolesUsuarioRepository _rolesUsuario;
 
     public AuthService(
         IOptions<JwtOptions> jwtOptions,
         IOptions<AuthOptions> authOptions,
         LegacyDataDbContext legacyDataDbContext,
         ApplicationDbContext applicationDbContext,
-        HasherContrasenas hasher)
+        HasherContrasenas hasher,
+        IRolesUsuarioRepository rolesUsuario)
     {
         _jwtOptions = jwtOptions.Value;
         _authOptions = authOptions.Value;
         _legacyDataDbContext = legacyDataDbContext;
         _applicationDbContext = applicationDbContext;
         _hasher = hasher;
+        _rolesUsuario = rolesUsuario;
     }
 
     public Task<IReadOnlyList<UsuarioDto>> GetUsuariosAsync(CancellationToken cancellationToken)
@@ -116,14 +119,21 @@ public sealed class AuthService : IAuthService
         var configuredUser = _authOptions.Users.FirstOrDefault(u =>
             string.Equals(u.UserName, userName, StringComparison.OrdinalIgnoreCase));
 
-        var roles = (configuredUser?.Roles
-            ?? _authOptions.RolesUsuarios.GetValueOrDefault(userName.Trim())
-            ?? ["Analyst"]).ToList();
+        // Rol guardado en la base (ROLES / USUARIOS.id_rol), gestionado desde Configuración → Usuarios.
+        var rolEnBase = configuredUser is null && validationInDatabase == true
+            ? await GetRolEnBaseAsync(userName, cancellationToken)
+            : null;
 
-        // USUARIOS.usuario_admin = 1 (cuenta activa) => Manager: opera empeños, pagos y clientes.
-        // No da Admin (usuarios, catálogos, parámetros, valor del oro): ese rol se asigna solo en
-        // configuración (Auth:Users / Auth:RolesUsuarios). Soporte ya reconoce usuario_admin por su cuenta.
+        var roles = (configuredUser?.Roles
+            ?? (rolEnBase is null ? null : RolesUsuario.Expandir(rolEnBase))
+            ?? _authOptions.RolesUsuarios.GetValueOrDefault(userName.Trim())
+            ?? [RolesUsuario.Analyst]).ToList();
+
+        // Sin rol en la base (automático): USUARIOS.usuario_admin = 1 (cuenta activa) => Manager:
+        // opera empeños, pagos y clientes. No da Admin (usuarios, catálogos, parámetros, valor del oro).
+        // Soporte ya reconoce usuario_admin por su cuenta.
         if (validationInDatabase == true
+            && rolEnBase is null
             && !roles.Contains("Admin", StringComparer.OrdinalIgnoreCase)
             && !roles.Contains("Manager", StringComparer.OrdinalIgnoreCase)
             && await EsUsuarioAdminAsync(userName, cancellationToken))
@@ -209,6 +219,19 @@ public sealed class AuthService : IAuthService
         }
 
         return true;
+    }
+
+    /// <summary>Código del rol asignado en la base; null si no tiene o la base no responde.</summary>
+    private async Task<string?> GetRolEnBaseAsync(string userName, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _rolesUsuario.GetCodigoRolAsync(userName, cancellationToken);
+        }
+        catch (Exception ex) when (ex is DbException || ex.InnerException is DbException)
+        {
+            return null;
+        }
     }
 
     private async Task<bool> EsUsuarioAdminAsync(string userName, CancellationToken cancellationToken)
