@@ -20,7 +20,7 @@ public interface ITransaccionesContratoRepository
 
     Task<DateTime> GetFechaServidorAsync(CancellationToken cancellationToken);
 
-    /// <summary>True si el usuario existe, la clave es correcta y tiene permiso efectuar_anulacion.</summary>
+    /// <summary>True si el usuario existe, la clave es correcta y tiene permiso efectuar_anulacion o el rol Admin.</summary>
     Task<bool> ValidarSupervisorAnulacionAsync(string usuario, string clave, CancellationToken cancellationToken);
 
     Task<bool> ActualizarObservacionAsync(ContratoClave clave, string? observacion, CancellationToken cancellationToken);
@@ -34,7 +34,7 @@ public interface ITransaccionesContratoRepository
     /// <summary>Empresa que maneja la caja (EMPRESA.cod_empresa_caja si manejo_caja_dep = 1); null si la empresa no existe.</summary>
     Task<string?> GetEmpresaCajaAsync(string codigoEmpresa, CancellationToken cancellationToken);
 
-    /// <summary>True si la clave es correcta y el usuario es el conectado o un administrador (usuario_admin = 1).</summary>
+    /// <summary>True si la clave es correcta y el usuario es el conectado o un administrador (usuario_admin = 1 o rol Admin).</summary>
     Task<bool> ValidarCredencialCajaAsync(string usuarioConectado, string usuario, string clave, CancellationToken cancellationToken);
 
     /// <summary>Depósito (DD) o retiro (RD) de dinero: movimiento de caja + actualización de EMPRESA.monto_auxiliar.</summary>

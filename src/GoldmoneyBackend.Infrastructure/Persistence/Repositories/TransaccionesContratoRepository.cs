@@ -25,11 +25,14 @@ public sealed class TransaccionesContratoRepository : ITransaccionesContratoRepo
 
     private readonly LegacyDataDbContext _db;
     private readonly AuthOptions _authOptions;
+    private readonly IRolesUsuarioRepository _rolesUsuario;
 
-    public TransaccionesContratoRepository(LegacyDataDbContext db, IOptions<AuthOptions> authOptions)
+    public TransaccionesContratoRepository(
+        LegacyDataDbContext db, IOptions<AuthOptions> authOptions, IRolesUsuarioRepository rolesUsuario)
     {
         _db = db;
         _authOptions = authOptions.Value;
+        _rolesUsuario = rolesUsuario;
     }
 
     public async Task<IReadOnlyList<ContratoTransaccionDatos>> GetContratosPorCedulaAsync(string cedula, CancellationToken cancellationToken)
@@ -89,13 +92,23 @@ public sealed class TransaccionesContratoRepository : ITransaccionesContratoRepo
     {
         var candidatos = await _db.Usuarios
             .AsNoTracking()
-            .Where(x => x.NombreUsuario == usuario && x.EfectuarAnulacion == 1)
-            .Select(x => x.Contrasena)
+            .Where(x => x.NombreUsuario == usuario)
+            .Select(x => new { x.Contrasena, x.EfectuarAnulacion })
             .ToListAsync(cancellationToken);
 
-        return candidatos.Any(c => PasswordHasher.Verify(clave, c.Trim()))
-            || (candidatos.Count == 0 && ValidarUsuarioConfigurado(usuario, clave, requiereAdmin: true));
+        var conPermiso = candidatos.Where(c => c.EfectuarAnulacion == 1).ToList();
+        if (conPermiso.Any(c => PasswordHasher.Verify(clave, c.Contrasena.Trim())))
+            return true;
+
+        // El rol Admin (USUARIOS.id_rol) autoriza aunque no tenga el permiso del VB6.
+        if (candidatos.Any(c => PasswordHasher.Verify(clave, c.Contrasena.Trim())) && await EsRolAdminAsync(usuario, cancellationToken))
+            return true;
+
+        return conPermiso.Count == 0 && ValidarUsuarioConfigurado(usuario, clave, requiereAdmin: true);
     }
+
+    private async Task<bool> EsRolAdminAsync(string usuario, CancellationToken cancellationToken) =>
+        string.Equals(await _rolesUsuario.GetCodigoRolAsync(usuario, cancellationToken), RolesUsuario.Admin, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Usuarios definidos en Auth:Users (appsettings), que no existen en USUARIOS: se validan igual que en el
@@ -278,7 +291,11 @@ public sealed class TransaccionesContratoRepository : ITransaccionesContratoRepo
         if (candidatos.Count == 0)
             return ValidarUsuarioConfigurado(usuario, clave, requiereAdmin: !esConectado);
 
-        return candidatos.Any(c => (esConectado || c.UsuarioAdmin == 1) && PasswordHasher.Verify(clave, c.Contrasena.Trim()));
+        var conClave = candidatos.Where(c => PasswordHasher.Verify(clave, c.Contrasena.Trim())).ToList();
+        if (conClave.Count == 0)
+            return false;
+
+        return esConectado || conClave.Any(c => c.UsuarioAdmin == 1) || await EsRolAdminAsync(usuario, cancellationToken);
     }
 
     public async Task<MovimientoCajaRegistradoDto> RegistrarMovimientoManualAsync(MovimientoCajaManualDatos datos, CancellationToken cancellationToken)
